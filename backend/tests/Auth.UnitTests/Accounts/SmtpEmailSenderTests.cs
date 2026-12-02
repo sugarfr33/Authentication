@@ -126,6 +126,25 @@ public sealed class SmtpEmailSenderTests
     }
 
     [Fact]
+    public async Task A_broken_connection_is_logged_with_its_stage_and_text_with_addresses_masked()
+    {
+        SmtpProtocolException broken = new("The SMTP server has unexpectedly disconnected (ada@example.test).", new IOException("Connection reset"));
+        broken.Data[MailKitSmtpTransport.StageKey] = "authenticate";
+        FakeTransport transport = new() { Failure = broken };
+        AuditLowFixTests.ListLogger<SmtpEmailSender> logger = new();
+        SmtpEmailSender sender = new(Options(), new FakeSecrets(Password), transport, logger);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sender.SendAsync(Message(), CancellationToken.None));
+
+        (_, string text) = Assert.Single(logger.Entries);
+        Assert.Contains("at authenticate: SmtpProtocolException", text, StringComparison.Ordinal);
+        Assert.Contains("inner IOException", text, StringComparison.Ordinal);
+        Assert.Contains("unexpectedly disconnected ([address])", text, StringComparison.Ordinal);
+        Assert.Contains("Connection reset", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("ada@example.test", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_hanging_server_is_cut_off_by_the_total_deadline_with_the_generic_error()
     {
         FakeTransport transport = new() { Hang = true };

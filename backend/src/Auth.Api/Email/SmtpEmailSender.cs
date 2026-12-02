@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Auth.Api.Logging;
 using Auth.Services.Accounts;
 using Auth.Services.Common;
 using MailKit.Net.Smtp;
@@ -115,12 +116,27 @@ internal sealed class MailKitSmtpTransport : ISmtpTransport
     {
         using SmtpClient client = new() { Timeout = (int)options.Timeout.TotalMilliseconds };
         SecureSocketOptions security = options.UseStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect;
-        // Validated() at startup guarantees both when the sender is registered.
-        await client.ConnectAsync(options.Host!, options.Port, security, cancellationToken);
-        await client.AuthenticateAsync(options.UserName!, password, cancellationToken);
-        await client.SendAsync(message, cancellationToken);
-        await client.DisconnectAsync(quit: true, cancellationToken);
+        string stage = "connect";
+        try
+        {
+            // Validated() at startup guarantees both when the sender is registered.
+            await client.ConnectAsync(options.Host!, options.Port, security, cancellationToken);
+            stage = "authenticate";
+            await client.AuthenticateAsync(options.UserName!, password, cancellationToken);
+            stage = "send";
+            await client.SendAsync(message, cancellationToken);
+            stage = "disconnect";
+            await client.DisconnectAsync(quit: true, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // Tagged, not wrapped: the type (and the caller's cancellation) stays as it is.
+            ex.Data[StageKey] = stage;
+            throw;
+        }
     }
+
+    internal const string StageKey = "SmtpStage";
 }
 
 /// <summary>
@@ -162,8 +178,15 @@ internal sealed partial class SmtpEmailSender(SmtpEmailOptions options, ISecretS
         }
         catch (Exception ex)
         {
-            // The server's reply text and MailKit's messages can name the recipient: neither is logged nor chained.
-            LogFailed(logger, ex.GetType().Name, ex is SmtpCommandException command ? (int)command.StatusCode : 0);
+            // The server's reply text can name the recipient: it is never logged nor chained. Only connection-level
+            // errors (MailKit's own texts, the socket's) are logged as text, with addresses masked and redacted.
+            LogFailed(
+                logger,
+                ex.Data[MailKitSmtpTransport.StageKey] as string ?? "unknown",
+                ex.GetType().Name,
+                ex is SmtpCommandException command ? (int)command.StatusCode : 0,
+                ex.InnerException?.GetType().Name ?? "none",
+                ConnectionDetail(ex));
             throw new InvalidOperationException(FailureMessage);
         }
 
@@ -227,11 +250,33 @@ internal sealed partial class SmtpEmailSender(SmtpEmailOptions options, ISecretS
 
     private static bool HasLineBreak(string? value) => value is not null && value.AsSpan().IndexOfAny('\r', '\n') >= 0;
 
+    /// <summary>
+    /// The texts of a protocol, TLS or socket failure (and of its inner exception), which say why the connection broke.
+    /// Server replies (<see cref="SmtpCommandException"/>, authentication failures) are left out: they can echo addresses.
+    /// </summary>
+    internal static string ConnectionDetail(Exception ex)
+    {
+        static bool IsConnectionLevel(Exception? e) =>
+            e is SmtpProtocolException or SslHandshakeException or IOException or System.Net.Sockets.SocketException;
+
+        if (!IsConnectionLevel(ex))
+        {
+            return "-";
+        }
+
+        string text = ex.Message + (IsConnectionLevel(ex.InnerException) ? " | " + ex.InnerException!.Message : string.Empty);
+        text = LogRedaction.Redact(EmailAddress().Replace(text.ReplaceLineEndings(" "), "[address]"));
+        return text.Length <= 400 ? text : text[..400];
+    }
+
+    [GeneratedRegex(@"[^\s<>@""()\[\]]+@[^\s<>@""()\[\]]+")]
+    private static partial Regex EmailAddress();
+
     [LoggerMessage(EventId = 5202, Level = LogLevel.Information, Message = "Account email \"{Subject}\" sent over SMTP")]
     private static partial void LogSent(ILogger logger, string subject);
 
-    [LoggerMessage(EventId = 5203, Level = LogLevel.Error, Message = "An account email could not be sent over SMTP: {ErrorType}, SMTP status {StatusCode}")]
-    private static partial void LogFailed(ILogger logger, string errorType, int statusCode);
+    [LoggerMessage(EventId = 5203, Level = LogLevel.Error, Message = "An account email could not be sent over SMTP at {Stage}: {ErrorType}, SMTP status {StatusCode}, inner {InnerType}; {Detail}")]
+    private static partial void LogFailed(ILogger logger, string stage, string errorType, int statusCode, string innerType, string detail);
 
     [LoggerMessage(EventId = 5204, Level = LogLevel.Error, Message = "An account email was refused before sending: an address or the subject is not valid")]
     private static partial void LogRefused(ILogger logger);

@@ -86,7 +86,12 @@ too (tested by counting, not by timing):
   - **Message-Id** is generated with the `FromAddress` domain, so recipients never see this machine's host name.
   - **Not yet:** no circuit breaker. A revoked password makes every send try to sign in again, and a provider can lock
     the sender account after many failures: watch event 5203.
-  - **Log:** event 5202 (sent: subject only), 5203 (failed: exception type and SMTP status code only), 5204 (refused
+  - **Gmail:** a mistyped app password showed up as `SmtpProtocolException, SMTP status 0` (Gmail closes the
+    connection), not as `AuthenticationException`. Fix: create a new app password and enter it again. The status is 0
+    for every failure that is not a server reply.
+  - **Log:** event 5202 (sent: subject only), 5203 (failed: the stage (connect, authenticate, send or disconnect), the
+    exception type, the SMTP status code, the inner exception type, and for connection-level errors only (protocol,
+    TLS, socket) their text with addresses masked; never the server's reply), 5204 (refused
     before sending), 5205 (no password). Never the recipient, the body (it holds the one-time link) or the password.
     The server's reply text can name the recipient, so it is neither logged nor chained: the caller gets the same
     generic error as from the refusing sender.
