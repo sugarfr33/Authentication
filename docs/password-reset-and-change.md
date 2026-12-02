@@ -64,6 +64,20 @@ the user signs in again with the new password (decision: no session survives a p
   "current password is incorrect" answer and counts toward the account lockout (a stolen session cannot brute-force the
   password).
 
+### The page: `/account/password` (T42)
+
+- Signed in only (`requiresAuth`); an anonymous visitor signs in first and comes back with the same query. Linked
+  from the account page.
+- Fields: current password, new password (policy hint and strength meter), the new password again. All three are
+  checked before any request; the "incorrect" answer is shown under the current-password field.
+- It says before and after that a change signs the user out everywhere. On success the local profile is cleared.
+- **Link back to an application:** an application may open
+  `/account/password?client_id=<client>&post_logout_redirect_uri=<registered post-logout URI>`. The page checks the pair
+  with `GET /oauth/logout` (the same check as `/logout`, which changes nothing) and, after the change, offers "Return to
+  <client> and sign in" with the server-built URL (`safePostLogoutTarget` again). An unknown client or an unregistered
+  URI gives no link back, only "Sign in". No session is ended by this check, and no new server endpoint is needed.
+- Tests: `frontend/tests/views/change-password-page.spec.ts`.
+
 ## Audit
 
 `PasswordResetRequested` (outcome), `PasswordReset`, `PasswordChanged`, and the new `PasswordResetFailed` (reason:

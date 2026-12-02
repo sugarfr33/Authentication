@@ -72,6 +72,8 @@ export const messages = {
     email: 'Email',
     password: 'Password',
     newPassword: 'New password',
+    currentPassword: 'Current password',
+    confirmPassword: 'Type the new password again',
     displayName: 'Display name',
     displayNameHint: 'Shown to you and to the apps you use. You can use your full name.',
     code: 'Authentication code',
@@ -84,6 +86,8 @@ export const messages = {
     emailInvalid: 'Enter an email address like name@example.com.',
     passwordRequired: 'Enter your password.',
     newPasswordRequired: 'Enter a new password.',
+    confirmPasswordRequired: 'Type the new password again.',
+    passwordsDiffer: 'The two new passwords are not the same.',
     choosePasswordRequired: 'Enter a password.',
     passwordTooShort: 'Use at least {min} characters.',
     passwordTooLong: 'Use at most {max} characters.',
@@ -136,6 +140,17 @@ export const messages = {
     signIn: 'Sign in',
     missingToken: 'This page needs the link from your reset email. Open the link from the email again, or ask for a new one.',
     requestNew: 'Ask for a new reset link',
+  },
+  changePassword: {
+    title: 'Change your password',
+    intro: 'Changing your password signs you out everywhere: on this browser and in every app you use with this account. Then you sign in again with the new password.',
+    submit: 'Change password',
+    cancel: 'Keep my current password',
+    currentWrong: 'The current password is incorrect.',
+    doneTitle: 'Your password was changed',
+    doneBody: 'You were signed out everywhere. Sign in again with your new password.',
+    backToApp: 'Return to {app} and sign in',
+    signIn: 'Sign in',
   },
   verify: {
     title: 'Confirm your email address',
@@ -192,6 +207,7 @@ export const messages = {
     mfaOn: 'Two-step verification is on.',
     mfaOff: 'Two-step verification is off.',
     setUpMfa: 'Set up two-step verification',
+    changePassword: 'Change your password',
   },
 } as const;
 

@@ -16,6 +16,7 @@ describe('auth pages', () => {
         '/src/views/auth/ResetPasswordView.vue',
         '/src/views/auth/VerifyEmailView.vue',
         '/src/views/account/MfaEnrollView.vue',
+        '/src/views/account/ChangePasswordView.vue',
       ]),
     );
   });

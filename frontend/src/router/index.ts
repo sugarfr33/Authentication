@@ -21,6 +21,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: messages.mfaEnroll.title, requiresAuth: true },
   },
   {
+    path: '/account/password',
+    name: 'change-password',
+    component: () => import('@/views/account/ChangePasswordView.vue'),
+    meta: { title: messages.changePassword.title, requiresAuth: true },
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('@/views/auth/LoginView.vue'),

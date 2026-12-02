@@ -63,6 +63,7 @@ async function signOut(): Promise<void> {
         <dd>{{ session.profile.mfaEnabled ? messages.account.mfaOn : messages.account.mfaOff }}</dd>
       </dl>
       <p v-if="!session.profile.mfaEnabled"><RouterLink :to="{ name: 'mfa-enroll' }">{{ messages.account.setUpMfa }}</RouterLink></p>
+      <p><RouterLink :to="{ name: 'change-password' }">{{ messages.account.changePassword }}</RouterLink></p>
       <template #footer>
         <BaseButton variant="secondary" :loading="signingOut" @click="signOut">{{ messages.home.signOut }}</BaseButton>
       </template>
