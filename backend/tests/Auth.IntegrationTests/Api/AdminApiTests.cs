@@ -295,12 +295,12 @@ public sealed class AdminApiTests(ApiFixture api) : IAsyncLifetime
             Assert.Equal("Shown " + suffix, mine.GetProperty("name").GetString());
             Assert.Equal(home, mine.GetProperty("homeUrl").GetString());
             Assert.Equal(["homeUrl", "name"], mine.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+            // Nothing but name and home URL in its own entry (other classes may list apps at the same time, Dwight LOW-1).
+            string raw = mine.GetRawText();
+            Assert.DoesNotContain("api://", raw, StringComparison.Ordinal);
+            Assert.DoesNotContain("callback", raw, StringComparison.Ordinal);
+            Assert.DoesNotContain("signed-out", raw, StringComparison.Ordinal);
         }
-
-        // Nothing but name and home URL: no client id, audience or redirect/sign-out URIs.
-        Assert.DoesNotContain("api://", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("callback", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("signed-out", json, StringComparison.Ordinal);
 
         // Omitted fields keep their values on update; an inactive app is not listed; an empty home URL clears it.
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(admin, "PUT", Admin + "/apps/" + shownId, shown with { HomeUrl = null, ShowOnSignedOut = null, Name = "Shown again " + suffix })).StatusCode);
