@@ -19,6 +19,9 @@ public enum AuthRateLimitKind
 
     /// <summary>The admin API (T21b), every method, per IP.</summary>
     Admin,
+
+    /// <summary>The anonymous signed-out page app list, per IP.</summary>
+    PublicApps,
 }
 
 /// <summary>A fixed-window limit: <see cref="PermitLimit"/> requests per <see cref="Window"/>.</summary>
@@ -63,6 +66,7 @@ public sealed class AuthRateLimitOptions
         ["/api/v1/auth/mfa/confirm"] = AuthRateLimitKind.MfaManage,
         ["/api/v1/auth/mfa/recovery-codes"] = AuthRateLimitKind.MfaManage,
         ["/api/v1/auth/mfa/disable"] = AuthRateLimitKind.MfaManage,
+        ["/api/v1/apps/signed-out"] = AuthRateLimitKind.PublicApps,
     };
 
     /// <summary>
@@ -96,6 +100,7 @@ public sealed class AuthRateLimitOptions
         [AuthRateLimitKind.MfaVerify] = Policy(10, TimeSpan.FromMinutes(1), null, TimeSpan.Zero),
         [AuthRateLimitKind.MfaManage] = Policy(10, TimeSpan.FromMinutes(15), null, TimeSpan.Zero),
         [AuthRateLimitKind.Admin] = Policy(120, TimeSpan.FromMinutes(1), null, TimeSpan.Zero),
+        [AuthRateLimitKind.PublicApps] = Policy(30, TimeSpan.FromMinutes(1), null, TimeSpan.Zero),
     };
 
     /// <summary>

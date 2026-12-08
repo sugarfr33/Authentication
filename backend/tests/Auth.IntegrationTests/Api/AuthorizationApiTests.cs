@@ -105,6 +105,7 @@ public sealed class AuthorizationApiTests(ApiFixture api) : IAsyncLifetime
         string[] expectedAnonymous =
         [
             "/.well-known/jwks.json",
+            "/api/v1/apps/signed-out",
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/login",
             "/api/v1/auth/logout",

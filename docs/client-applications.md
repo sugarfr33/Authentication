@@ -176,6 +176,24 @@ this instance and within `SessionLiveness:CacheDuration` (5 s by default) elsewh
 tokens, and refreshing its families fails. Resource APIs that validate app JWTs themselves still see a stateless token
 for up to its 15-minute lifetime (threat model, T27).
 
+## Signed-out page (app list)
+
+After a sign-out that does not return to an application, the auth UI lists the applications people can go to next
+(LoyaltyPoint `docs/signed-out-app-list-plan.md`). Two fields on the application, set through `POST`/`PUT
+/api/v1/admin/apps` like the others:
+
+- `homeUrl`: the application's public start page. Same rule as a redirect URI (exact URL, https; http only for
+  loopback in Development; no wildcard, fragment or user info). **Omitted, the stored value is kept; `""` clears it.**
+- `showOnSignedOut`: opt-in, default false. **Omitted, the stored value is kept.**
+
+`GET /api/v1/apps/signed-out` (anonymous, per-IP limit `PublicApps`, `Cache-Control: public, max-age=300`) returns
+`[{ "name", "homeUrl" }]` for active applications with both set, by name. Nothing else about an application leaves
+through it (no client id, audience, origins, redirect or post-logout URIs, roles). Each Central Auth has its own
+database, so Staging lists Staging's applications and Production Production's. `AppCreated` and `AppUpdated` audit rows
+carry `showOnSignedOut` (never the URL). Migration `ClientApplicationSignedOutLinks` adds `HomeUrl nvarchar(512) NULL`
+and `ShowOnSignedOut bit NOT NULL` default 0 (`DF_ClientApplication_ShowOnSignedOut`): additive, existing applications
+are not listed until an admin sets both.
+
 ## Bootstrap (the SPA itself)
 
 `ClientApplications:Bootstrap` (`ClientId`, `Name`, `Audience`, `AllowedOrigins`, `RedirectUris`,

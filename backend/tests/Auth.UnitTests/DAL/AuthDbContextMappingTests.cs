@@ -44,7 +44,7 @@ public class AuthDbContextMappingTests
         [
             "Id uniqueidentifier", "ClientId nvarchar(100)", "Name nvarchar(128)", "Audience nvarchar(256)",
             "AllowedOrigins nvarchar(max)", "RedirectUris nvarchar(max)", "PostLogoutRedirectUris nvarchar(max)",
-            "RequireRole bit", "IsActive bit", "CreatedUtc datetime2(7)", "UpdatedUtc datetime2(7)",
+            "RequireRole bit", "HomeUrl nvarchar(512) NULL", "ShowOnSignedOut bit", "IsActive bit", "CreatedUtc datetime2(7)", "UpdatedUtc datetime2(7)",
         ],
         ["RefreshToken"] =
         [
@@ -229,6 +229,7 @@ public class AuthDbContextMappingTests
     private static readonly string[] ExpectedDefaults =
     [
         "DF_ClientApplication_RequireRole False",
+        "DF_ClientApplication_ShowOnSignedOut False",
         "DF_User_CreatedUtc sysutcdatetime()",
     ];
 

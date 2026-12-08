@@ -89,6 +89,7 @@ builder.Services.AddSingleton<IEndpointModule, PasswordEndpoints>();
 builder.Services.AddSingleton((builder.Configuration.GetSection(OAuthOptions.SectionName).Get<OAuthOptions>() ?? new OAuthOptions()).Validated(requireHttps: !builder.Environment.IsDevelopment()));
 builder.Services.AddSingleton<IEndpointModule, OAuthEndpoints>();
 builder.Services.AddSingleton<IEndpointModule, AdminEndpoints>();
+builder.Services.AddSingleton<IEndpointModule, PublicAppsEndpoints>();
 
 // T21 optional TOTP MFA: off by default. Off: no MFA route exists (404) and accounts with MFA fail closed at login.
 MfaOptions mfaOptions = (builder.Configuration.GetSection(MfaOptions.SectionName).Get<MfaOptions>() ?? new MfaOptions()).Validated();

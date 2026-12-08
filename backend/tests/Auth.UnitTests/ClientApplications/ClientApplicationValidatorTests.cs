@@ -127,6 +127,43 @@ public class ClientApplicationValidatorTests
         Assert.True(Production.Validate(Request(audience: "api://" + new string('a', 260))).Errors.ContainsKey("audience"));
     }
 
+    [Fact]
+    public void A_home_url_is_kept_as_an_exact_url_empty_clears_and_omitted_keeps()
+    {
+        (ValidClientApplication? set, _) = Production.Validate(Request() with { HomeUrl = " https://Orders.Example.com/start ", ShowOnSignedOut = true });
+        (ValidClientApplication? cleared, _) = Production.Validate(Request() with { HomeUrl = "  " });
+        (ValidClientApplication? omitted, _) = Production.Validate(Request());
+
+        Assert.Equal("https://orders.example.com/start", set!.HomeUrl);
+        Assert.True(set.ShowOnSignedOut);
+        Assert.Equal(string.Empty, cleared!.HomeUrl);
+        Assert.Null(omitted!.HomeUrl);
+        Assert.Null(omitted.ShowOnSignedOut);
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("http://orders.example.com/")]
+    [InlineData("https://orders.example.com/#top")]
+    [InlineData("https://user@orders.example.com/")]
+    [InlineData("https://*.example.com/")]
+    [InlineData("/relative")]
+    [InlineData("data:text/html,x")]
+    public void A_bad_home_url_is_refused_without_echoing_it(string homeUrl)
+    {
+        (ValidClientApplication? valid, IReadOnlyDictionary<string, string[]> errors) = Production.Validate(Request() with { HomeUrl = homeUrl });
+
+        Assert.Null(valid);
+        Assert.DoesNotContain(errors["homeUrl"], m => m.Contains(homeUrl, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_loopback_http_home_url_is_allowed_only_in_development()
+    {
+        Assert.Equal("http://localhost:5173/", Development.Validate(Request() with { HomeUrl = "http://localhost:5173/" }).Valid!.HomeUrl);
+        Assert.Null(Production.Validate(Request() with { HomeUrl = "http://localhost:5173/" }).Valid);
+    }
+
     private static ClientApplicationRequest Request(
         string clientId = "orders-spa",
         string name = "Orders",

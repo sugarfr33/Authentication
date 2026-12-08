@@ -255,10 +255,69 @@ public sealed class AdminApiTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(admin, "PUT", Admin + "/apps/" + Guid.NewGuid(), request)).StatusCode);
 
         List<AuditLog> rows = await AppRowsAsync(appId);
-        Assert.Equal($"{{\"app\":\"{appId}\",\"source\":\"registry\",\"requireRole\":false,\"actor\":\"{adminId}\"}}", Assert.Single(rows, r => r.EventType == nameof(AuditEventType.AppCreated)).Detail);
+        Assert.Equal($"{{\"app\":\"{appId}\",\"source\":\"registry\",\"requireRole\":false,\"showOnSignedOut\":false,\"actor\":\"{adminId}\"}}", Assert.Single(rows, r => r.EventType == nameof(AuditEventType.AppCreated)).Detail);
         Assert.Equal($"{{\"app\":\"{appId}\",\"revoked\":0,\"actor\":\"{adminId}\"}}", Assert.Single(rows, r => r.EventType == nameof(AuditEventType.AppDeactivated)).Detail);
         Assert.Equal(2, rows.Count(r => r.EventType == nameof(AuditEventType.AppUpdated) && r.Detail!.EndsWith($"\"actor\":\"{adminId}\"}}", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    public async Task The_signed_out_list_is_anonymous_and_shows_only_name_and_home_url_of_active_shown_applications()
+    {
+        (Guid adminId, string adminEmail) = await SeedUserAsync([AuthRoles.Admin]);
+        using Browser admin = await SignedInAsync(adminEmail);
+        string suffix = Guid.NewGuid().ToString("N")[..10];
+        string home = "https://shown-" + suffix + ".example.test/";
+        ClientApplicationRequest shown = new("shown-" + suffix, "Shown " + suffix, "api://shown-" + suffix, [], [home + "callback"], [home + "signed-out"], HomeUrl: home, ShowOnSignedOut: true);
+        ClientApplicationRequest hidden = new("hidden-" + suffix, "Hidden " + suffix, "api://hidden-" + suffix, [], ["https://hidden-" + suffix + ".example.test/callback"], [], HomeUrl: "https://hidden-" + suffix + ".example.test/");
+        ClientApplicationRequest noHome = new("nohome-" + suffix, "NoHome " + suffix, "api://nohome-" + suffix, [], ["https://nohome-" + suffix + ".example.test/callback"], [], ShowOnSignedOut: true);
+        HttpResponseMessage created = await SendAsync(admin, "POST", Admin + "/apps", shown);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using JsonDocument createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        Guid shownId = createdBody.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(home, createdBody.RootElement.GetProperty("homeUrl").GetString());
+        Assert.True(createdBody.RootElement.GetProperty("showOnSignedOut").GetBoolean());
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(admin, "POST", Admin + "/apps", hidden)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(admin, "POST", Admin + "/apps", noHome)).StatusCode);
+        HttpResponseMessage badHome = await SendAsync(admin, "POST", Admin + "/apps", hidden with { ClientId = "bad-" + suffix, Audience = "api://bad-" + suffix, HomeUrl = "javascript:alert(1)" });
+        Assert.Equal(HttpStatusCode.BadRequest, badHome.StatusCode);
+        Assert.Contains("homeUrl", await badHome.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using Browser anonymous = new(app);
+        const string path = "/api/v1/apps/signed-out";
+        HttpResponseMessage listed = await anonymous.GetAsync(path);
+        string json = await listed.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+        Assert.Equal("public, max-age=300", listed.Headers.CacheControl?.ToString());
+        using (JsonDocument list = JsonDocument.Parse(json))
+        {
+            JsonElement mine = Assert.Single(list.RootElement.EnumerateArray(), e => e.GetProperty("name").GetString()!.EndsWith(suffix, StringComparison.Ordinal));
+            Assert.Equal("Shown " + suffix, mine.GetProperty("name").GetString());
+            Assert.Equal(home, mine.GetProperty("homeUrl").GetString());
+            Assert.Equal(["homeUrl", "name"], mine.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        }
+
+        // Nothing but name and home URL: no client id, audience or redirect/sign-out URIs.
+        Assert.DoesNotContain("api://", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("callback", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("signed-out", json, StringComparison.Ordinal);
+
+        // Omitted fields keep their values on update; an inactive app is not listed; an empty home URL clears it.
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(admin, "PUT", Admin + "/apps/" + shownId, shown with { HomeUrl = null, ShowOnSignedOut = null, Name = "Shown again " + suffix })).StatusCode);
+        Assert.Contains("Shown again " + suffix, await ListAsync(anonymous, path), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(admin, "POST", Admin + "/apps/" + shownId + "/deactivate", null)).StatusCode);
+        Assert.DoesNotContain(suffix, await ListAsync(anonymous, path), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(admin, "POST", Admin + "/apps/" + shownId + "/activate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(admin, "PUT", Admin + "/apps/" + shownId, shown with { HomeUrl = "" })).StatusCode);
+        Assert.DoesNotContain(suffix, await ListAsync(anonymous, path), StringComparison.Ordinal);
+
+        List<AuditLog> rows = await AppRowsAsync(shownId);
+        Assert.Contains("\"showOnSignedOut\":true", Assert.Single(rows, r => r.EventType == nameof(AuditEventType.AppCreated)).Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(rows, r => r.Detail!.Contains("example.test", StringComparison.Ordinal));
+        Assert.Contains(rows, r => r.EventType == nameof(AuditEventType.AppUpdated) && r.Detail!.Contains($"\"actor\":\"{adminId}\"", StringComparison.Ordinal));
+    }
+
+    private static async Task<string> ListAsync(Browser browser, string path) =>
+        await (await browser.GetAsync(path)).Content.ReadAsStringAsync();
 
     [Fact]
     public async Task The_last_active_administrator_cannot_be_demoted_or_deactivated()

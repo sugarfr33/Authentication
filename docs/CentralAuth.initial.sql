@@ -757,3 +757,32 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [auth].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208013332_ClientApplicationSignedOutLinks'
+)
+BEGIN
+    ALTER TABLE [auth].[ClientApplication] ADD [HomeUrl] nvarchar(512) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [auth].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208013332_ClientApplicationSignedOutLinks'
+)
+BEGIN
+    ALTER TABLE [auth].[ClientApplication] ADD [ShowOnSignedOut] bit NOT NULL CONSTRAINT [DF_ClientApplication_ShowOnSignedOut] DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [auth].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208013332_ClientApplicationSignedOutLinks'
+)
+BEGIN
+    INSERT INTO [auth].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261208013332_ClientApplicationSignedOutLinks', N'10.0.13');
+END;
+
+COMMIT;
+GO
+

@@ -68,12 +68,16 @@ internal static class AuditEvents
     public static AuditEvent RoleRemoved(Guid userId, Guid roleId) => new(AuditEventType.RoleRemoved, userId, new AuditField("role", roleId));
 
     /// <summary>A client application was registered (<paramref name="source"/>: registry or bootstrap).</summary>
-    public static AuditEvent AppCreated(Guid applicationId, string source, bool requireRole = false) =>
-        new(AuditEventType.AppCreated, null, new AuditField("app", applicationId), new AuditField("source", source), new AuditField("requireRole", requireRole));
+    public static AuditEvent AppCreated(Guid applicationId, string source, bool requireRole = false, bool showOnSignedOut = false) =>
+        new(
+            AuditEventType.AppCreated,
+            null,
+            [new AuditField("app", applicationId), new AuditField("source", source), new AuditField("requireRole", requireRole), new AuditField("showOnSignedOut", showOnSignedOut)]);
 
     /// <summary>Settings changed or activated; <paramref name="revoked"/> is set when an audience change ended its sessions.</summary>
     /// <param name="requireRole">The RequireRole setting after a settings change (T30); null for an activation.</param>
-    public static AuditEvent AppUpdated(Guid applicationId, bool active, int? revoked = null, bool? requireRole = null) =>
+    /// <param name="showOnSignedOut">Whether the signed-out page lists it, after a settings change; null for an activation.</param>
+    public static AuditEvent AppUpdated(Guid applicationId, bool active, int? revoked = null, bool? requireRole = null, bool? showOnSignedOut = null) =>
         new(
             AuditEventType.AppUpdated,
             null,
@@ -82,6 +86,7 @@ internal static class AuditEvents
                 new AuditField("active", active),
                 .. revoked is int count ? [new AuditField("revoked", count)] : Array.Empty<AuditField>(),
                 .. requireRole is bool flag ? [new AuditField("requireRole", flag)] : Array.Empty<AuditField>(),
+                .. showOnSignedOut is bool shown ? [new AuditField("showOnSignedOut", shown)] : Array.Empty<AuditField>(),
             ]);
 
     public static AuditEvent AppDeactivated(Guid applicationId, int revoked) =>

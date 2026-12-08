@@ -10,4 +10,6 @@ public sealed record ClientApplicationResponse(
     IReadOnlyList<string> RedirectUris,
     IReadOnlyList<string> PostLogoutRedirectUris,
     bool IsActive,
-    bool RequireRole);
+    bool RequireRole,
+    string? HomeUrl = null,
+    bool ShowOnSignedOut = false);

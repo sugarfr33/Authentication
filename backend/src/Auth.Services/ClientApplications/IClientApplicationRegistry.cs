@@ -69,6 +69,12 @@ public interface IClientApplicationRegistry
 
     Task<ClientApplicationResponse?> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The signed-out page's app list (anonymous): active applications with <c>ShowOnSignedOut</c> and a home URL, by
+    /// name. Name and home URL only.
+    /// </summary>
+    Task<IReadOnlyList<SignedOutApplicationResponse>> ListSignedOutAsync(CancellationToken cancellationToken);
+
     /// <summary>Registers an application, inactive or active as asked. Client id and audience must be unused.</summary>
     Task<ClientApplicationResult> CreateAsync(ClientApplicationRequest request, bool active, AuditContext audit, CancellationToken cancellationToken);
 
@@ -106,6 +112,13 @@ internal sealed class ClientApplicationRegistry(
 
     public async Task<ClientApplicationResponse?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await applications.GetByIdAsync(id, cancellationToken) is ClientApplication application ? ToResponse(application) : null;
+
+    public async Task<IReadOnlyList<SignedOutApplicationResponse>> ListSignedOutAsync(CancellationToken cancellationToken) =>
+        [.. (await applications.GetActiveAsync(cancellationToken))
+            .Where(a => a.ShowOnSignedOut && !string.IsNullOrEmpty(a.HomeUrl))
+            .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(a => a.ClientId, StringComparer.Ordinal)
+            .Select(a => new SignedOutApplicationResponse(a.Name, a.HomeUrl!))];
 
     public Task<ClientApplicationResult> CreateAsync(ClientApplicationRequest request, bool active, AuditContext audit, CancellationToken cancellationToken) =>
         CreateCoreAsync(request, active, "registry", audit, cancellationToken);
@@ -147,7 +160,7 @@ internal sealed class ClientApplicationRegistry(
             int? revoked = audienceChanged
                 ? await refreshTokens.RevokeAllForClientApplicationAsync(application.Id, RefreshTokenRevokedReason.Admin, now, cancellationToken)
                 : null;
-            await audits.StageAsync(AuditEvents.AppUpdated(application.Id, application.IsActive, revoked, application.RequireRole), audit, cancellationToken);
+            await audits.StageAsync(AuditEvents.AppUpdated(application.Id, application.IsActive, revoked, application.RequireRole, application.ShowOnSignedOut), audit, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -282,7 +295,7 @@ internal sealed class ClientApplicationRegistry(
         Apply(application, valid);
         application.UpdatedUtc = now;
         await applications.AddAsync(application, cancellationToken);
-        await audits.StageAsync(AuditEvents.AppCreated(application.Id, source, application.RequireRole), audit, cancellationToken);
+        await audits.StageAsync(AuditEvents.AppCreated(application.Id, source, application.RequireRole, application.ShowOnSignedOut), audit, cancellationToken);
         try
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -317,6 +330,9 @@ internal sealed class ClientApplicationRegistry(
         application.PostLogoutRedirectUris = JsonSerializer.Serialize(valid.PostLogoutRedirectUris);
         // Null keeps the stored value: false for a new application, unchanged on update (never fail-open).
         application.RequireRole = valid.RequireRole ?? application.RequireRole;
+        // Signed-out page list: null keeps the stored value, an empty home URL clears it.
+        application.HomeUrl = valid.HomeUrl is null ? application.HomeUrl : valid.HomeUrl.Length == 0 ? null : valid.HomeUrl;
+        application.ShowOnSignedOut = valid.ShowOnSignedOut ?? application.ShowOnSignedOut;
     }
 
     private static ClientApplicationResponse ToResponse(ClientApplication application) => new(
@@ -328,5 +344,7 @@ internal sealed class ClientApplicationRegistry(
         ClientApplicationLists.Read(application.RedirectUris),
         ClientApplicationLists.Read(application.PostLogoutRedirectUris),
         application.IsActive,
-        application.RequireRole);
+        application.RequireRole,
+        application.HomeUrl,
+        application.ShowOnSignedOut);
 }

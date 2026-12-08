@@ -11,7 +11,9 @@ internal sealed record ValidClientApplication(
     IReadOnlyList<string> AllowedOrigins,
     IReadOnlyList<string> RedirectUris,
     IReadOnlyList<string> PostLogoutRedirectUris,
-    bool? RequireRole);
+    bool? RequireRole,
+    string? HomeUrl = null,
+    bool? ShowOnSignedOut = null);
 
 /// <summary>
 /// Strict rules for client application settings. Errors name the field only, never echo the value.
@@ -24,6 +26,7 @@ internal sealed record ValidClientApplication(
 /// canonical form (lower-case scheme and host, no default port, no trailing slash) so lookalike spellings cannot be
 /// registered twice; never the API's own default audience (compared canonically), so a token for an application can
 /// never be used against this API (app-scoped roles cannot satisfy role:Admin).</item>
+/// <item>Home URL: same rule as a redirect URI; null keeps the stored value, empty clears it.</item>
 /// <item>Caps: 10 entries per list, 512 characters per URI, 256 per origin and audience.</item>
 /// </list>
 /// </summary>
@@ -66,9 +69,19 @@ internal sealed partial class ClientApplicationValidator(bool requireHttps, stri
         List<string> redirects = ValidateList(request.RedirectUris, "redirectUris", errors, NormalizeRedirect);
         List<string> postLogout = ValidateList(request.PostLogoutRedirectUris, "postLogoutRedirectUris", errors, NormalizeRedirect);
 
+        string? homeUrl = request.HomeUrl?.Trim();
+        if (homeUrl is { Length: > 0 })
+        {
+            homeUrl = NormalizeRedirect(homeUrl);
+            if (homeUrl is null)
+            {
+                errors["homeUrl"] = ["Home URL must be an exact https URL (http only for localhost in Development) without wildcard, fragment or user info."];
+            }
+        }
+
         return errors.Count > 0
             ? (null, errors)
-            : (new ValidClientApplication(clientId, name, audience, origins, redirects, postLogout, request.RequireRole), errors);
+            : (new ValidClientApplication(clientId, name, audience, origins, redirects, postLogout, request.RequireRole, homeUrl, request.ShowOnSignedOut), errors);
     }
 
     private static List<string> ValidateList(IReadOnlyList<string>? values, string field, Dictionary<string, string[]> errors, Func<string, string?> normalize)

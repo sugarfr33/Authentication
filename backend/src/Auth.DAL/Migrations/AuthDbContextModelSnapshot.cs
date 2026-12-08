@@ -167,6 +167,10 @@ namespace Auth.DAL.Migrations
                         .HasPrecision(7)
                         .HasColumnType("datetime2(7)");
 
+                    b.Property<string>("HomeUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -187,6 +191,11 @@ namespace Auth.DAL.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false, "DF_ClientApplication_RequireRole");
+
+                    b.Property<bool>("ShowOnSignedOut")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false, "DF_ClientApplication_ShowOnSignedOut");
 
                     b.Property<DateTime>("UpdatedUtc")
                         .HasPrecision(7)

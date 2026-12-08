@@ -26,6 +26,12 @@ public class ClientApplication
     /// </summary>
     public bool RequireRole { get; set; }
 
+    /// <summary>The application's public start page (exact https URL), linked from the signed-out page. Null = none.</summary>
+    public string? HomeUrl { get; set; }
+
+    /// <summary>When true (and <see cref="HomeUrl"/> is set), the signed-out page lists this application. Default false.</summary>
+    public bool ShowOnSignedOut { get; set; }
+
 
     public bool IsActive { get; set; }
 
