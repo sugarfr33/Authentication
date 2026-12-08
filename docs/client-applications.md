@@ -178,7 +178,8 @@ for up to its 15-minute lifetime (threat model, T27).
 
 ## Signed-out page (app list)
 
-After a sign-out that does not return to an application, the auth UI lists the applications people can go to next
+After a sign-out that does not return to an application, and on its home page (signed in or not), the auth UI lists
+the applications people can go to next
 (LoyaltyPoint `docs/signed-out-app-list-plan.md`). Two fields on the application, set through `POST`/`PUT
 /api/v1/admin/apps` like the others:
 
