@@ -70,8 +70,8 @@ correlation id) and no captured log line holds any planted secret: passwords, li
 | RoleAssigned | role, source (bootstrap, backfill) | normal |
 | RoleRemoved | role (id) | normal |
 | RolePermissionRemoved | role, permission (ids) | normal |
-| AppCreated | app (id), source (registry, bootstrap), requireRole (T30), showOnSignedOut | normal |
-| AppUpdated | app (id), active, revoked (count, when an audience change ended its sessions), requireRole and showOnSignedOut (after a settings change, T30) | normal |
+| AppCreated | app (id), source (registry, bootstrap), requireRole (T30), showOnSignedOut, homeHost and homePort (of the home URL, when set; never the path) | normal |
+| AppUpdated | app (id), active, revoked (count, when an audience change ended its sessions), requireRole and showOnSignedOut (after a settings change, T30), homeHost and homePort (when the home URL changed), homeCleared (when removed) | normal |
 | AppDeactivated | app (id), revoked (count) | normal |
 | AuthorizationCodeIssued | app (id) | normal |
 | AuthorizationCodeRedeemed | app (id), session (id) | normal |

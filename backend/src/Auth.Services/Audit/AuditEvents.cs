@@ -68,16 +68,26 @@ internal static class AuditEvents
     public static AuditEvent RoleRemoved(Guid userId, Guid roleId) => new(AuditEventType.RoleRemoved, userId, new AuditField("role", roleId));
 
     /// <summary>A client application was registered (<paramref name="source"/>: registry or bootstrap).</summary>
-    public static AuditEvent AppCreated(Guid applicationId, string source, bool requireRole = false, bool showOnSignedOut = false) =>
+    /// <param name="home">The home URL when one is set: audited as host and non-default port only (never the path), so a
+    /// look-alike site shows (Phyllis LOW-1).</param>
+    public static AuditEvent AppCreated(Guid applicationId, string source, bool requireRole = false, bool showOnSignedOut = false, Uri? home = null) =>
         new(
             AuditEventType.AppCreated,
             null,
-            [new AuditField("app", applicationId), new AuditField("source", source), new AuditField("requireRole", requireRole), new AuditField("showOnSignedOut", showOnSignedOut)]);
+            [
+                new AuditField("app", applicationId),
+                new AuditField("source", source),
+                new AuditField("requireRole", requireRole),
+                new AuditField("showOnSignedOut", showOnSignedOut),
+                .. HomeFields(home, cleared: false),
+            ]);
 
     /// <summary>Settings changed or activated; <paramref name="revoked"/> is set when an audience change ended its sessions.</summary>
     /// <param name="requireRole">The RequireRole setting after a settings change (T30); null for an activation.</param>
     /// <param name="showOnSignedOut">Whether the signed-out page lists it, after a settings change; null for an activation.</param>
-    public static AuditEvent AppUpdated(Guid applicationId, bool active, int? revoked = null, bool? requireRole = null, bool? showOnSignedOut = null) =>
+    /// <param name="home">The new home URL when it changed (host and non-default port audited); null when unchanged.</param>
+    /// <param name="homeCleared">True when the home URL was removed.</param>
+    public static AuditEvent AppUpdated(Guid applicationId, bool active, int? revoked = null, bool? requireRole = null, bool? showOnSignedOut = null, Uri? home = null, bool homeCleared = false) =>
         new(
             AuditEventType.AppUpdated,
             null,
@@ -87,7 +97,14 @@ internal static class AuditEvents
                 .. revoked is int count ? [new AuditField("revoked", count)] : Array.Empty<AuditField>(),
                 .. requireRole is bool flag ? [new AuditField("requireRole", flag)] : Array.Empty<AuditField>(),
                 .. showOnSignedOut is bool shown ? [new AuditField("showOnSignedOut", shown)] : Array.Empty<AuditField>(),
+                .. HomeFields(home, homeCleared),
             ]);
+
+    /// <summary>homeHost (a plain id: an IPv6 host is redacted), homePort when not the default, homeCleared when removed.</summary>
+    private static AuditField[] HomeFields(Uri? home, bool cleared) =>
+        cleared ? [new AuditField("homeCleared", true)]
+        : home is null ? []
+        : [new AuditField("homeHost", new AuditPlainId(home.Host, 253)), .. home.IsDefaultPort ? Array.Empty<AuditField>() : [new AuditField("homePort", home.Port)]];
 
     public static AuditEvent AppDeactivated(Guid applicationId, int revoked) =>
         new(AuditEventType.AppDeactivated, null, new AuditField("app", applicationId), new AuditField("revoked", revoked));

@@ -22,6 +22,8 @@ internal sealed class PublicAppsEndpoints : IEndpointModule
         {
             IReadOnlyList<SignedOutApplicationResponse> list = await registry.ListSignedOutAsync(cancellationToken);
             http.Response.Headers[HeaderNames.CacheControl] = CacheControl;
+            // Publicly cacheable, but CORS headers depend on the caller's Origin: a cache must keep them apart.
+            http.Response.Headers.Append(HeaderNames.Vary, HeaderNames.Origin);
             return TypedResults.Ok(list);
         })
             .AllowAnonymous()

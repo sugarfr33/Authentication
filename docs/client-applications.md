@@ -190,7 +190,7 @@ After a sign-out that does not return to an application, the auth UI lists the a
 `[{ "name", "homeUrl" }]` for active applications with both set, by name. Nothing else about an application leaves
 through it (no client id, audience, origins, redirect or post-logout URIs, roles). Each Central Auth has its own
 database, so Staging lists Staging's applications and Production Production's. `AppCreated` and `AppUpdated` audit rows
-carry `showOnSignedOut` (never the URL). Migration `ClientApplicationSignedOutLinks` adds `HomeUrl nvarchar(512) NULL`
+carry `showOnSignedOut`, and, when the home URL is set or changes, `homeHost` (host only, never the path) and `homePort` (when not 443); `homeCleared` when it is removed. Migration `ClientApplicationSignedOutLinks` adds `HomeUrl nvarchar(512) NULL`
 and `ShowOnSignedOut bit NOT NULL` default 0 (`DF_ClientApplication_ShowOnSignedOut`): additive, existing applications
 are not listed until an admin sets both.
 

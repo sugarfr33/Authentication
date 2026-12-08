@@ -180,7 +180,7 @@ The SQL runbook in docs/mfa-admin-recovery.md remains only for when the API is u
 
 - **Signed-out app list:** applications gain `homeUrl` and `showOnSignedOut` (request and response). Omitted, both
   keep their stored value on update (false/none on create); `homeUrl: ""` clears it. `AppCreated` and `AppUpdated`
-  audit rows gain `showOnSignedOut`. See [client-applications.md](client-applications.md), "Signed-out page".
+  audit rows gain `showOnSignedOut`, and `homeHost`/`homePort` when the home URL is set or changes (`homeCleared` when removed). See [client-applications.md](client-applications.md), "Signed-out page".
 
 - **T30:** application roles over HTTP (`/admin/apps/{appId}/roles`); the existing assignment and grant endpoints work
   for them unchanged. Applications gain `requireRole` (request and response). Omitted, it is false on create and **kept

@@ -288,6 +288,7 @@ public sealed class AdminApiTests(ApiFixture api) : IAsyncLifetime
         string json = await listed.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
         Assert.Equal("public, max-age=300", listed.Headers.CacheControl?.ToString());
+        Assert.Contains("Origin", listed.Headers.Vary);
         using (JsonDocument list = JsonDocument.Parse(json))
         {
             JsonElement mine = Assert.Single(list.RootElement.EnumerateArray(), e => e.GetProperty("name").GetString()!.EndsWith(suffix, StringComparison.Ordinal));
@@ -311,8 +312,10 @@ public sealed class AdminApiTests(ApiFixture api) : IAsyncLifetime
         Assert.DoesNotContain(suffix, await ListAsync(anonymous, path), StringComparison.Ordinal);
 
         List<AuditLog> rows = await AppRowsAsync(shownId);
-        Assert.Contains("\"showOnSignedOut\":true", Assert.Single(rows, r => r.EventType == nameof(AuditEventType.AppCreated)).Detail, StringComparison.Ordinal);
-        Assert.DoesNotContain(rows, r => r.Detail!.Contains("example.test", StringComparison.Ordinal));
+        Assert.Contains($"\"showOnSignedOut\":true,\"homeHost\":\"shown-{suffix}.example.test\"", Assert.Single(rows, r => r.EventType == nameof(AuditEventType.AppCreated)).Detail, StringComparison.Ordinal);
+        Assert.Single(rows, r => r.EventType == nameof(AuditEventType.AppUpdated) && r.Detail!.Contains("\"homeCleared\":true", StringComparison.Ordinal));
+        Assert.DoesNotContain(rows, r => r.EventType == nameof(AuditEventType.AppUpdated) && r.Detail!.Contains("homeHost", StringComparison.Ordinal));
+        Assert.DoesNotContain(rows, r => r.Detail!.Contains("https://", StringComparison.Ordinal));
         Assert.Contains(rows, r => r.EventType == nameof(AuditEventType.AppUpdated) && r.Detail!.Contains($"\"actor\":\"{adminId}\"", StringComparison.Ordinal));
     }
 

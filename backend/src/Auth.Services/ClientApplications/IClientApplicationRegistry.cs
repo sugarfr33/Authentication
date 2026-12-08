@@ -155,12 +155,16 @@ internal sealed class ClientApplicationRegistry(
         try
         {
             await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+            string? oldHomeUrl = application.HomeUrl;
             Apply(application, valid);
+            // Phyllis LOW-1: a changed home URL is audited by host, so pointing a listed app at a look-alike site shows.
+            bool homeChanged = !string.Equals(oldHomeUrl, application.HomeUrl, StringComparison.Ordinal);
             application.UpdatedUtc = now;
             int? revoked = audienceChanged
                 ? await refreshTokens.RevokeAllForClientApplicationAsync(application.Id, RefreshTokenRevokedReason.Admin, now, cancellationToken)
                 : null;
-            await audits.StageAsync(AuditEvents.AppUpdated(application.Id, application.IsActive, revoked, application.RequireRole, application.ShowOnSignedOut), audit, cancellationToken);
+            await audits.StageAsync(AuditEvents.AppUpdated(application.Id, application.IsActive, revoked, application.RequireRole, application.ShowOnSignedOut,
+                homeChanged ? Home(application.HomeUrl) : null, homeChanged && application.HomeUrl is null), audit, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -295,7 +299,7 @@ internal sealed class ClientApplicationRegistry(
         Apply(application, valid);
         application.UpdatedUtc = now;
         await applications.AddAsync(application, cancellationToken);
-        await audits.StageAsync(AuditEvents.AppCreated(application.Id, source, application.RequireRole, application.ShowOnSignedOut), audit, cancellationToken);
+        await audits.StageAsync(AuditEvents.AppCreated(application.Id, source, application.RequireRole, application.ShowOnSignedOut, Home(application.HomeUrl)), audit, cancellationToken);
         try
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -312,6 +316,9 @@ internal sealed class ClientApplicationRegistry(
     }
 
     private static readonly IReadOnlyDictionary<string, string[]> Empty = new Dictionary<string, string[]>();
+
+    /// <summary>A stored home URL (validated, absolute) for the audit; null when none.</summary>
+    private static Uri? Home(string? homeUrl) => homeUrl is null ? null : new Uri(homeUrl);
 
     private static ClientApplicationResult ConflictFor(UniqueConstraintViolationException ex) =>
         ex.ConstraintName == "UQ_ClientApplication_Audience"
