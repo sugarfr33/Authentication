@@ -2,7 +2,7 @@
 // API might add (now or by mistake) leaks into the app or the store.
 
 import type { HttpClient } from './http';
-import type { ActiveSession, LoginResult, LogoutParams, LogoutTarget, MfaEnrollment, RegisterInput, UserProfile } from './types';
+import type { ActiveSession, LoginResult, LogoutParams, LogoutTarget, MfaEnrollment, RegisterInput, SignedOutApp, UserProfile } from './types';
 
 function fail(what: string): never {
   throw new Error(`Unexpected ${what} response from the API.`);
@@ -64,6 +64,14 @@ export function toLogoutTarget(body: unknown): LogoutTarget {
   return { clientId: str(r, 'client_id', 'logout'), redirectTo };
 }
 
+export function toSignedOutApps(body: unknown): SignedOutApp[] {
+  if (!Array.isArray(body)) fail('signed-out apps');
+  return body.map((item) => {
+    const r = asRecord(item, 'signed-out apps');
+    return { name: str(r, 'name', 'signed-out apps'), homeUrl: str(r, 'homeUrl', 'signed-out apps') };
+  });
+}
+
 /** The wire names of /oauth/logout (query for GET, JSON for POST); absent values are left out. */
 function logoutFields(params: LogoutParams): Record<string, string> {
   const fields: Record<string, string> = { client_id: params.clientId };
@@ -121,6 +129,11 @@ export function createAuthApi(http: HttpClient) {
     /** POST /oauth/logout: ends the signed-in user's sessions at that application (the browser session stays). */
     async confirmLogout(params: LogoutParams): Promise<LogoutTarget> {
       return toLogoutTarget(await http.request<unknown>('/oauth/logout', { method: 'POST', body: logoutFields(params) }));
+    },
+
+    /** GET /apps/signed-out: the applications to offer after sign-out (anonymous; may be empty). */
+    async signedOutApps(): Promise<SignedOutApp[]> {
+      return toSignedOutApps(await http.request<unknown>('/apps/signed-out', { auth: 'anonymous' }));
     },
 
     async listSessions(): Promise<ActiveSession[]> {

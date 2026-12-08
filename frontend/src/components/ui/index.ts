@@ -5,6 +5,7 @@ export { default as BaseCard } from './BaseCard.vue';
 export { default as BaseDialog } from './BaseDialog.vue';
 export { default as BaseIcon } from './BaseIcon.vue';
 export { default as BaseInput } from './BaseInput.vue';
+export { default as BaseLinkList } from './BaseLinkList.vue';
 export { default as BaseSpinner } from './BaseSpinner.vue';
 export { default as BaseTable } from './BaseTable.vue';
 export { default as BaseToast } from './BaseToast.vue';

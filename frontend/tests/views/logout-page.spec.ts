@@ -38,6 +38,7 @@ beforeEach(() => {
     order.push('auth/logout');
   });
   vi.spyOn(browserNavigation, 'assign').mockImplementation(() => undefined);
+  vi.spyOn(authApi, 'signedOutApps').mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -149,6 +150,77 @@ describe('sign-out page', () => {
   });
 });
 
+describe('where to next (signed-out app list)', () => {
+  const APPS = [
+    { name: 'Canteen', homeUrl: 'https://canteen.example/' },
+    { name: 'Evil', homeUrl: 'javascript:alert(1)' },
+    { name: 'Plain http', homeUrl: 'http://lan.example/' },
+    { name: 'Suki Rewards', homeUrl: 'https://192.168.0.109/' },
+  ];
+
+  async function staySignedOut(): Promise<void> {
+    // Unregistered post-logout URI: no redirect_to, so the page stays; the link's URI only picks the tag.
+    vi.mocked(authApi.confirmLogout).mockResolvedValue({ clientId: 'suki-rewards', redirectTo: null });
+    vi.mocked(authApi.signedOutApps).mockResolvedValue(APPS);
+    app = await mountApp(LINK);
+    await confirm();
+    await settle();
+  }
+
+  const nav = () => app!.root.querySelector('nav');
+  const links = () => [...(nav()?.querySelectorAll('li > a') ?? [])] as HTMLAnchorElement[];
+
+  it('lists the safe apps as links in a labelled nav, the app just left first with a text tag, then the sign-in link', async () => {
+    await staySignedOut();
+    expect(browserNavigation.assign).not.toHaveBeenCalled();
+    const heading = app!.root.querySelector(`#${nav()!.getAttribute('aria-labelledby')}`);
+    expect(heading?.textContent).toBe(messages.signedOutApps.title);
+    expect(links().map((a) => a.getAttribute('href'))).toEqual(['https://192.168.0.109/', 'https://canteen.example/']);
+    // Name, host and tag are all inside the one link; nothing clickable is nested in it.
+    expect(links()[0]!.textContent).toContain('Suki Rewards');
+    expect(links()[0]!.textContent).toContain('192.168.0.109');
+    expect(links()[0]!.textContent).toContain(messages.signedOutApps.here);
+    expect(links()[1]!.textContent).not.toContain(messages.signedOutApps.here);
+    expect(links().every((a) => a.querySelector('a, button') === null)).toBe(true);
+    expect(nav()!.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(text()).toContain(messages.signedOutApps.signIn);
+    expect(text()).not.toContain(messages.logout.signIn);
+    expect(app!.root.innerHTML).not.toContain('javascript:');
+  });
+
+  it('shows names as text, never as markup', async () => {
+    vi.mocked(authApi.confirmLogout).mockResolvedValue({ clientId: 'suki-rewards', redirectTo: null });
+    vi.mocked(authApi.signedOutApps).mockResolvedValue([{ name: '<img src=x onerror=alert(1)>', homeUrl: 'https://a.example/' }]);
+    app = await mountApp(LINK);
+    await confirm();
+    await settle();
+    expect(nav()!.querySelector('img')).toBeNull();
+    expect(links()[0]!.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+
+  it.each([
+    ['the call fails (429)', () => vi.mocked(authApi.signedOutApps).mockRejectedValue(new ApiError({ status: 429 }))],
+    ['the list is empty', () => vi.mocked(authApi.signedOutApps).mockResolvedValue([])],
+  ])('when %s, keeps the single sign-in link and no heading', async (_name, arrange) => {
+    arrange();
+    vi.mocked(authApi.confirmLogout).mockResolvedValue({ clientId: 'suki-rewards', redirectTo: null });
+    app = await mountApp(LINK);
+    await confirm();
+    await settle();
+    expect(nav()).toBeNull();
+    expect(text()).not.toContain(messages.signedOutApps.title);
+    expect(text()).toContain(messages.logout.signIn);
+  });
+
+  it('is not asked for when the page returns to the app (or links back to it)', async () => {
+    app = await mountApp(LINK);
+    await confirm();
+    expect(browserNavigation.assign).toHaveBeenCalledWith(TARGET.redirectTo);
+    expect(authApi.signedOutApps).not.toHaveBeenCalled();
+    expect(nav()).toBeNull();
+  });
+});
+
 describe('/oauth/logout calls', () => {
   function stub(answer: unknown) {
     const calls: { url: string; init: RequestInit | undefined }[] = [];
@@ -180,6 +252,15 @@ describe('/oauth/logout calls', () => {
     expect(init.credentials).toBe('include');
     expect(new Headers(init.headers).get('X-XSRF-TOKEN')).toBe('xsrf-1');
     expect(JSON.parse(String(init.body))).toEqual({ client_id: 'suki-rewards', post_logout_redirect_uri: BACK, state: 's1' });
+  });
+
+  it('GET /apps/signed-out is anonymous, keeps only name and homeUrl, and rejects a wrong shape', async () => {
+    const { api, calls } = stub([{ name: 'Suki Rewards', homeUrl: 'https://192.168.0.109/', clientId: 'suki-rewards' }]);
+    await expect(api.signedOutApps()).resolves.toEqual([{ name: 'Suki Rewards', homeUrl: 'https://192.168.0.109/' }]);
+    expect(new URL(calls[0]!.url, 'https://auth.example').pathname).toBe('/api/v1/apps/signed-out');
+    expect(calls[0]!.init?.method ?? 'GET').toBe('GET');
+    await expect(stub({ name: 'x' }).api.signedOutApps()).rejects.toThrow();
+    await expect(stub([{ name: 'x', homeUrl: 1 }]).api.signedOutApps()).rejects.toThrow();
   });
 
   it('rejects an answer of the wrong shape', async () => {

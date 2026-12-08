@@ -29,6 +29,13 @@ export interface LogoutTarget {
   readonly redirectTo: string | null;
 }
 
+/** An application the admin chose to list on the signed-out page (GET /apps/signed-out). */
+export interface SignedOutApp {
+  readonly name: string;
+  /** The application's public start page, as the admin registered it. */
+  readonly homeUrl: string;
+}
+
 /** The parameters of an RP-initiated logout, as the application sent them in the /logout link. */
 export interface LogoutParams {
   readonly clientId: string;

@@ -21,3 +21,14 @@ export type TextAutocomplete =
   | 'url';
 
 export type PasswordAutocomplete = 'current-password' | 'new-password';
+
+/** One destination in BaseLinkList: the whole row is a single link. */
+export interface LinkListItem {
+  readonly key: string;
+  readonly label: string;
+  /** A second, muted line inside the link (e.g. the host), so it is part of the link's name. */
+  readonly detail?: string;
+  readonly href: string;
+  /** A short text tag shown on the row (e.g. "You were here"). */
+  readonly tag?: string;
+}

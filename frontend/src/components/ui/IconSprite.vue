@@ -30,6 +30,9 @@
         <circle cx="12" cy="12" r="3" />
         <path d="M3.5 3.5l17 17" />
       </symbol>
+      <symbol id="ca-icon-chevron-right" viewBox="0 0 24 24">
+        <path d="m9 5.5 6.5 6.5L9 18.5" />
+      </symbol>
     </defs>
   </svg>
 </template>

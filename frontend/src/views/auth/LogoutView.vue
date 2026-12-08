@@ -7,11 +7,14 @@
 //   Central Auth browser session, so the next sign-in anywhere asks for the password.
 // - The browser then goes to the server-built redirect_to (a registered post-logout URI, character for character),
 //   and only if it is an https URL (http only for loopback); otherwise it stays here.
-import { computed, onMounted, ref } from 'vue';
+// - Staying here, it offers "Where to next?": the applications the admin listed (useSignedOutApps), the one being
+//   left first. No list (none, or the call failed): the single sign-in link as before.
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { authApi, isApiError, type LogoutParams, type LogoutTarget } from '@/api';
-import { BaseAlert, BaseButton, BaseCard, BaseSpinner } from '@/components/ui';
+import { BaseAlert, BaseButton, BaseCard, BaseLinkList, BaseSpinner } from '@/components/ui';
 import { useAuthForm, useFocusTarget } from '@/composables/useAuthForm';
+import { useSignedOutApps } from '@/composables/useSignedOutApps';
 import { describeError } from '@/i18n/errors';
 import { format, messages } from '@/i18n/messages';
 import { browserNavigation, safePostLogoutTarget as safeRedirect } from '@/router/returnTo';
@@ -49,6 +52,16 @@ const params = readParams();
 
 const backLink = computed(() => safeRedirect(target.value?.redirectTo ?? null));
 const appName = () => target.value?.clientId ?? params?.clientId ?? '';
+const nextApps = useSignedOutApps();
+const showApps = computed(() => phase.value === 'signed-out' && !backLink.value && nextApps.items.value.length > 0);
+
+watch(
+  () => phase.value === 'signed-out' && !backLink.value,
+  (staying) => {
+    // The app being left is only tagged, never linked, so its unregistered post_logout_redirect_uri may pick the tag.
+    if (staying) void nextApps.load(target.value?.redirectTo ?? params?.postLogoutRedirectUri ?? null);
+  },
+);
 
 async function check(): Promise<void> {
   if (params === null) {
@@ -125,7 +138,7 @@ onMounted(check);
             <p v-if="backLink">
               <a :href="backLink">{{ format(messages.logout.backToApp, { app: appName() }) }}</a>
             </p>
-            <p v-else><RouterLink to="/login">{{ messages.logout.signIn }}</RouterLink></p>
+            <p v-else-if="!showApps"><RouterLink to="/login">{{ messages.logout.signIn }}</RouterLink></p>
           </div>
         </BaseAlert>
       </div>
@@ -137,6 +150,11 @@ onMounted(check);
         <BaseButton block :loading="submitting" @click="signOut">{{ messages.logout.submit }}</BaseButton>
         <RouterLink to="/">{{ messages.logout.stay }}</RouterLink>
       </div>
+      <!-- Outside the v-if chain above: shown under the signed-out message. -->
+      <template v-if="showApps">
+        <BaseLinkList :title="messages.signedOutApps.title" :items="nextApps.items.value" />
+        <p><RouterLink to="/login">{{ messages.signedOutApps.signIn }}</RouterLink></p>
+      </template>
     </BaseCard>
   </div>
 </template>

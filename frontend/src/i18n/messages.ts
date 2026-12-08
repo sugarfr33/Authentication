@@ -203,6 +203,11 @@ export const messages = {
     loadFailed: 'We could not check your session.',
     retry: 'Try again',
   },
+  signedOutApps: {
+    title: 'Where to next?',
+    here: 'You were here',
+    signIn: 'Sign in to Central Auth',
+  },
   account: {
     mfaOn: 'Two-step verification is on.',
     mfaOff: 'Two-step verification is off.',

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { BaseAlert, BaseButton, BaseCard, BaseSpinner } from '@/components/ui';
+import { BaseAlert, BaseButton, BaseCard, BaseLinkList, BaseSpinner } from '@/components/ui';
+import { useSignedOutApps } from '@/composables/useSignedOutApps';
 import { useToast } from '@/composables/useToast';
 import { describeError } from '@/i18n/errors';
 import { format, messages } from '@/i18n/messages';
@@ -36,6 +37,17 @@ async function signOut(): Promise<void> {
 }
 
 // The route guard already loaded the session (requiresAuth); load() here is only the retry button.
+
+// Not signed in (the session ended while here): offer the listed applications, as the sign-out page does.
+const nextApps = useSignedOutApps();
+const anonymous = computed(() => !loadError.value && session.status === 'anonymous');
+watch(
+  anonymous,
+  (isAnonymous) => {
+    if (isAnonymous) void nextApps.load();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -69,11 +81,17 @@ async function signOut(): Promise<void> {
       </template>
     </BaseCard>
 
-    <BaseAlert v-else-if="session.status === 'anonymous'" tone="info">
-      <div class="stack">
-        <p>{{ messages.home.signedOut }}</p>
-        <p><RouterLink :to="{ name: 'login' }">{{ messages.login.submit }}</RouterLink></p>
-      </div>
-    </BaseAlert>
+    <template v-else-if="session.status === 'anonymous'">
+      <BaseAlert tone="info">
+        <div class="stack">
+          <p>{{ messages.home.signedOut }}</p>
+          <p v-if="nextApps.items.value.length === 0"><RouterLink :to="{ name: 'login' }">{{ messages.login.submit }}</RouterLink></p>
+        </div>
+      </BaseAlert>
+      <template v-if="nextApps.items.value.length > 0">
+        <BaseLinkList :title="messages.signedOutApps.title" :items="nextApps.items.value" />
+        <p><RouterLink :to="{ name: 'login' }">{{ messages.signedOutApps.signIn }}</RouterLink></p>
+      </template>
+    </template>
   </div>
 </template>
