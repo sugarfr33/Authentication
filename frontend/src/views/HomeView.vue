@@ -38,13 +38,14 @@ async function signOut(): Promise<void> {
 
 // The route guard already loaded the session (requiresAuth); load() here is only the retry button.
 
-// Not signed in (the session ended while here): offer the listed applications, as the sign-out page does.
+// The applications the admin listed (same list as the sign-out page, no "You were here": no app context here).
+// Fetched on its own once the session is known, so a failed list never hides the profile: it just shows nothing.
 const nextApps = useSignedOutApps();
-const anonymous = computed(() => !loadError.value && session.status === 'anonymous');
+const sessionKnown = computed(() => session.status === 'authenticated' || session.status === 'anonymous');
 watch(
-  anonymous,
-  (isAnonymous) => {
-    if (isAnonymous) void nextApps.load();
+  sessionKnown,
+  (known) => {
+    if (known) void nextApps.load();
   },
   { immediate: true },
 );
@@ -93,5 +94,12 @@ watch(
         <p><RouterLink :to="{ name: 'login' }">{{ messages.signedOutApps.signIn }}</RouterLink></p>
       </template>
     </template>
+
+    <!-- Outside the v-if chain above; loading and error states stay as they were. -->
+    <BaseLinkList
+      v-if="!loadError && session.isAuthenticated && session.profile && nextApps.items.value.length > 0"
+      :title="messages.signedOutApps.yourApps"
+      :items="nextApps.items.value"
+    />
   </div>
 </template>

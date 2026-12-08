@@ -205,6 +205,7 @@ export const messages = {
   },
   signedOutApps: {
     title: 'Where to next?',
+    yourApps: 'Your apps',
     here: 'You were here',
     signIn: 'Sign in to Central Auth',
   },

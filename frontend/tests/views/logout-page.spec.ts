@@ -182,6 +182,7 @@ describe('where to next (signed-out app list)', () => {
     expect(links()[0]!.textContent).toContain(messages.signedOutApps.here);
     expect(links()[1]!.textContent).not.toContain(messages.signedOutApps.here);
     expect(links().every((a) => a.querySelector('a, button') === null)).toBe(true);
+    expect(links().every((a) => a.getAttribute('rel') === 'noopener noreferrer')).toBe(true);
     expect(nav()!.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expect(text()).toContain(messages.signedOutApps.signIn);
     expect(text()).not.toContain(messages.logout.signIn);

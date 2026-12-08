@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A short list of destinations (other sites): a heading, then <nav> + <ul>, each row one full-width <a> with the
 // label, an optional muted detail line and tag, and a decorative chevron. Rows are links, not buttons, because they
-// go somewhere; nothing clickable is nested inside a row. Labels are text only (never HTML).
+// go somewhere; nothing clickable is nested inside a row. Labels are text only (never HTML), and rel="noopener
+// noreferrer" keeps this page's URL (sign-out parameters) out of the other site's Referer.
 import { useId } from 'vue';
 import BaseIcon from './BaseIcon.vue';
 import type { LinkListItem } from './types';
@@ -16,7 +17,7 @@ const headingId = `links-${useId()}`;
     <component :is="`h${headingLevel}`" :id="headingId" class="link-list__title">{{ title }}</component>
     <ul class="link-list__items">
       <li v-for="item in items" :key="item.key">
-        <a class="link-list__link" :href="item.href">
+        <a class="link-list__link" :href="item.href" rel="noopener noreferrer">
           <span class="link-list__text">
             <span class="link-list__label">{{ item.label }}</span>
             <span v-if="item.detail" class="link-list__detail">{{ item.detail }}</span>
